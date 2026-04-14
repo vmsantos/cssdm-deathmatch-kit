@@ -42,7 +42,6 @@ new g_SecondaryChoices[MAXPLAYERS+1];				/* Secondary weapon selections */
 new bool:g_GunMenuEnabled[MAXPLAYERS+1];			/* Whether the gun menu is enabled */
 new bool:g_GunMenuAvailable[MAXPLAYERS+1];			/* Whether the gun menu is available */
 new bool:g_bIsGo = false;							/* Are we running on CS:GO? */
-new Handle:g_EquipTimers[MAXPLAYERS+1];				/* Deferred weapon equip timers */
 
 /** HUMAN CONFIGS */
 new g_PrimaryList[CSSDM_MAX_WEAPONS];
@@ -172,7 +171,6 @@ public OnClientPutInServer(client)
 	g_GunMenuAvailable[client] = true;
 	g_PrimaryChoices[client] = -1;
 	g_SecondaryChoices[client] = -1;
-	g_EquipTimers[client] = INVALID_HANDLE;
 }
 
 public OnClientDisconnect(client)
@@ -181,11 +179,6 @@ public OnClientDisconnect(client)
 	{
 		KillTimer(g_SpawnTimers[client]);
 		g_SpawnTimers[client] = INVALID_HANDLE;
-	}
-	if (g_EquipTimers[client] != INVALID_HANDLE)
-	{
-		KillTimer(g_EquipTimers[client]);
-		g_EquipTimers[client] = INVALID_HANDLE;
 	}
 }
 
@@ -578,37 +571,18 @@ GiveWeapon(client, index)
 	{
 		return;
 	}
+
+	new DmWeaponType:type = DM_GetWeaponType(index);
+	new entity = DM_GetClientWeapon(client, type);
+	if (entity != -1)
+	{
+		DM_DropWeapon(client, entity);
+	}
 	
 	new String:cls[64];
 	DM_GetWeaponClassname(index, cls, sizeof(cls));
 	
-	new entity = GivePlayerItem(client, cls);
-	if (entity != -1 && g_EquipTimers[client] == INVALID_HANDLE)
-	{
-		g_EquipTimers[client] = CreateTimer(0.0, Timer_EquipWeapon, client);
-	}
-}
-
-public Action:Timer_EquipWeapon(Handle:timer, any:client)
-{
-	g_EquipTimers[client] = INVALID_HANDLE;
-
-	if (!ShouldRun() || !IsClientInGame(client) || !IsPlayerAlive(client))
-	{
-		return Plugin_Stop;
-	}
-
-	new weapon = GetPlayerWeaponSlot(client, 0);
-	if (weapon == -1)
-	{
-		weapon = GetPlayerWeaponSlot(client, 1);
-	}
-	if (weapon != -1 && IsValidEntity(weapon))
-	{
-		EquipPlayerWeapon(client, weapon);
-	}
-
-	return Plugin_Stop;
+	GivePlayerItem(client, cls);
 }
 
 GiveBothFromChoices(client)
