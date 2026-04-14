@@ -123,7 +123,12 @@ public Event_CheckDepleted(Handle:event, const String:name[], bool:dontBroadcast
 	}
 	
 	new entity = GetEntDataEnt2(client, g_ActiveWepOffs);
-	if (entity < 1)
+	if (entity < 1 || !IsValidEdict(entity) || !IsValidEntity(entity))
+	{
+		return;
+	}
+	
+	if (!HasEntProp(entity, Prop_Send, "m_iPrimaryAmmoType"))
 	{
 		return;
 	}
@@ -297,7 +302,13 @@ public Action:OnPlayerRunCmd(client, &buttons, &impulse, Float:vel[3], Float:ang
         return Plugin_Continue;
     
     new entity = GetEntDataEnt2(client, g_ActiveWepOffs);
-    if (entity < 1)
+    if (entity < 1 || !IsValidEdict(entity) || !IsValidEntity(entity))
+    {
+        g_bHasNoAmmoInClip1[client] = false;
+        return Plugin_Continue;
+    }
+    
+    if (!HasEntProp(entity, Prop_Send, "m_iClip1") || !HasEntProp(entity, Prop_Send, "m_iPrimaryAmmoType"))
     {
         g_bHasNoAmmoInClip1[client] = false;
         return Plugin_Continue;
