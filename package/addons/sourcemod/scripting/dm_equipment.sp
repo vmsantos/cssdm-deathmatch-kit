@@ -576,13 +576,18 @@ GiveWeapon(client, index)
 	new entity = DM_GetClientWeapon(client, type);
 	if (entity != -1)
 	{
-		DM_DropWeapon(client, entity);
+		RemovePlayerItem(client, entity);
+		AcceptEntityInput(entity, "Kill");
 	}
 	
 	new String:cls[64];
 	DM_GetWeaponClassname(index, cls, sizeof(cls));
 	
-	GivePlayerItem(client, cls);
+	new weapon = GivePlayerItem(client, cls);
+	if (weapon != -1)
+	{
+		EquipPlayerWeapon(client, weapon);
+	}
 }
 
 GiveBothFromChoices(client)
