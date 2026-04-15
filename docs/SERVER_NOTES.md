@@ -9,4 +9,7 @@ These settings were requested during the server setup:
   - `[U:1:31577720]`
   - `[U:1:1097155296]`
 
+- Admin file: `addons/sourcemod/configs/admins_simple.ini`
+- Map rotation file: `mapcycle.txt`
+
 For bot balancing, the CSSDM package includes `cssdm_bots_balance` and the bot quota helper script.
