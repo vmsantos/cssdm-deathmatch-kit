@@ -117,6 +117,7 @@ jobs:
       REMOTE_CSTRIKE_PATH: ${{ vars.DEPLOY_CSTRIKE_PATH }}
       REMOTE_BACKUP_DIR: ${{ vars.DEPLOY_BACKUP_DIR }}
       REMOTE_RESTART_CMD: ${{ vars.DEPLOY_RESTART_CMD }}
+      REMOTE_USE_SUDO: ${{ vars.DEPLOY_USE_SUDO }}
 
     steps:
       - name: Download packaged artifact
@@ -150,15 +151,23 @@ jobs:
           set -euo pipefail
           remote_cstrike="${REMOTE_CSTRIKE_PATH:-/home/cssserver/serverfiles/cstrike}"
           remote_backup="${REMOTE_BACKUP_DIR:-/home/ubuntu/cssdm-backups}"
+          sudo_prefix=""
+          if [[ "${REMOTE_USE_SUDO:-true}" == "true" ]]; then
+            sudo_prefix="sudo "
+          fi
           ssh -p "${SSH_PORT:-22}" "${SSH_USER}@${SSH_HOST}" \
-            "set -euo pipefail; mkdir -p '${remote_backup}'; ts=\$(date +%Y%m%d-%H%M%S); tar -czf '${remote_backup}/cstrike-\${ts}.tar.gz' -C '${remote_cstrike}' ."
+            "set -euo pipefail; ${sudo_prefix}mkdir -p '${remote_backup}'; ts=\$(date +%Y%m%d-%H%M%S); ${sudo_prefix}tar -czf '${remote_backup}/cstrike-\${ts}.tar.gz' -C '${remote_cstrike}' ."
 
       - name: Sync package to remote server
         shell: bash
         run: |
           set -euo pipefail
           remote_cstrike="${REMOTE_CSTRIKE_PATH:-/home/cssserver/serverfiles/cstrike}"
-          rsync -az --delete --mkpath -e "ssh -p ${SSH_PORT:-22}" deploy/ "${SSH_USER}@${SSH_HOST}:${remote_cstrike}/"
+          if [[ "${REMOTE_USE_SUDO:-true}" == "true" ]]; then
+            rsync -az --delete --mkpath --rsync-path="sudo rsync" -e "ssh -p ${SSH_PORT:-22}" deploy/ "${SSH_USER}@${SSH_HOST}:${remote_cstrike}/"
+          else
+            rsync -az --delete --mkpath -e "ssh -p ${SSH_PORT:-22}" deploy/ "${SSH_USER}@${SSH_HOST}:${remote_cstrike}/"
+          fi
 
       - name: Restart LinuxGSM server
         if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.restart_server) }}
@@ -166,4 +175,7 @@ jobs:
         run: |
           set -euo pipefail
           restart_cmd="${REMOTE_RESTART_CMD:-/home/cssserver/cssserver restart}"
+          if [[ "${REMOTE_USE_SUDO:-true}" == "true" ]]; then
+            restart_cmd="sudo ${restart_cmd}"
+          fi
           ssh -p "${SSH_PORT:-22}" "${SSH_USER}@${SSH_HOST}" "${restart_cmd}"

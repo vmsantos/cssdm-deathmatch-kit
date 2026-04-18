@@ -36,7 +36,7 @@ Artifacts published by each run:
 The same workflow also supports automatic deploy to the server over SSH:
 
 - Deploy runs automatically on push to the repository default branch.
-- Deploy can also be run manually (`workflow_dispatch`) by setting `deploy=true`.
+- Deploy can also be run manually (`workflow_dispatch`).
 - Manual runs can choose whether to restart LinuxGSM with `restart_server`.
 
 Required repository **secrets**:
@@ -51,9 +51,11 @@ Optional repository/environment **variables**:
 - `DEPLOY_CSTRIKE_PATH` (default: `/home/cssserver/serverfiles/cstrike`)
 - `DEPLOY_BACKUP_DIR` (default: `/home/ubuntu/cssdm-backups`)
 - `DEPLOY_RESTART_CMD` (default: `/home/cssserver/cssserver restart`)
+- `DEPLOY_USE_SUDO` (default: `true`)
 
 Deploy behavior:
 
 - Creates a timestamped backup tarball of the live `cstrike` directory on remote host.
 - Syncs the built package with `rsync --delete` to keep server state aligned with repository package.
 - Restarts server based on trigger/input configuration.
+- Backup/sync/restart run with `sudo` by default (set `DEPLOY_USE_SUDO=false` only if remote user already owns all files/commands).
