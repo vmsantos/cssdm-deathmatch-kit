@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      SOURCEMOD_SERIES: "1.10"
+      SOURCEMOD_SERIES: "1.11"
       PLUGIN_SOURCES: "dm_basics dm_bot_quotas dm_equipment dm_preset_spawns dm_spawn_protection"
 
     steps:
@@ -35,10 +35,32 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          archive_name="$(curl -fsSL "https://sm.alliedmods.net/smdrop/${SOURCEMOD_SERIES}/sourcemod-latest-linux")"
-          curl -fsSL "https://sm.alliedmods.net/smdrop/${SOURCEMOD_SERIES}/${archive_name}" -o /tmp/sourcemod.tar.gz
+          resolve_archive() {
+            local series="$1"
+            local url="https://sm.alliedmods.net/smdrop/${series}/sourcemod-latest-linux"
+            local name
+            name="$(curl -fsSL "${url}" | tr -d '\r\n')"
+            if [[ -z "${name}" || "${name}" == *"Not Found"* || "${name}" == *"<"* ]]; then
+              return 1
+            fi
+            printf '%s\n' "${name}"
+          }
+
+          archive_name="$(resolve_archive "${SOURCEMOD_SERIES}" || true)"
+          archive_series="${SOURCEMOD_SERIES}"
+
+          if [[ -z "${archive_name}" ]]; then
+            echo "::warning::Could not resolve SourceMod ${SOURCEMOD_SERIES}; falling back to 1.10"
+            archive_series="1.10"
+            archive_name="$(resolve_archive "${archive_series}")"
+          fi
+
+          archive_url="https://sm.alliedmods.net/smdrop/${archive_series}/${archive_name}"
+          echo "Using toolchain: ${archive_url}"
+          curl -fL --retry 5 --retry-delay 2 --retry-all-errors "${archive_url}" -o /tmp/sourcemod.tar.gz
           mkdir -p /tmp/sourcemod
           tar -xzf /tmp/sourcemod.tar.gz -C /tmp/sourcemod
+          test -f /tmp/sourcemod/addons/sourcemod/scripting/spcomp
           chmod +x /tmp/sourcemod/addons/sourcemod/scripting/spcomp
           /tmp/sourcemod/addons/sourcemod/scripting/spcomp -h >/dev/null
 
