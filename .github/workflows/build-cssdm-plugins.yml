@@ -10,11 +10,6 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
-      deploy:
-        description: "Run deploy job after build"
-        required: false
-        type: boolean
-        default: false
       restart_server:
         description: "Restart LinuxGSM server during deploy"
         required: false
@@ -27,6 +22,7 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
       SOURCEMOD_SERIES: "1.11"
       PLUGIN_SOURCES: "dm_basics dm_bot_quotas dm_equipment dm_preset_spawns dm_spawn_protection"
 
@@ -113,11 +109,12 @@ jobs:
     if: >-
       ${{
         (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
-        || (github.event_name == 'workflow_dispatch' && inputs.deploy)
+        || github.event_name == 'workflow_dispatch'
       }}
     environment: production
 
     env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
       SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
       SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
       SSH_PORT: ${{ secrets.DEPLOY_SSH_PORT }}
