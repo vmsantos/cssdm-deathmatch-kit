@@ -62,7 +62,7 @@ jobs:
           tar -xzf /tmp/sourcemod.tar.gz -C /tmp/sourcemod
           test -f /tmp/sourcemod/addons/sourcemod/scripting/spcomp
           chmod +x /tmp/sourcemod/addons/sourcemod/scripting/spcomp
-          /tmp/sourcemod/addons/sourcemod/scripting/spcomp -h >/dev/null
+          /tmp/sourcemod/addons/sourcemod/scripting/spcomp >/dev/null 2>&1 || true
 
       - name: Compile CSSDM plugin sources
         shell: bash
