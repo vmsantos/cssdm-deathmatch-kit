@@ -13,3 +13,47 @@ This repository stores the CS:S deathmatch plugin package that was prepared duri
 Copy the contents of `package/` into your CS:S server `cstrike/` folder, then restart LinuxGSM and verify that SourceMod loads cleanly.
 
 See `docs/INSTALL.md` for the exact steps.
+
+## CI build
+
+GitHub Actions compiles these plugin sources on every push, pull request, and manual trigger:
+
+- `dm_basics.sp`
+- `dm_bot_quotas.sp`
+- `dm_equipment.sp`
+- `dm_preset_spawns.sp`
+- `dm_spawn_protection.sp`
+
+Workflow file: `.github/workflows/build-cssdm-plugins.yml`
+
+Artifacts published by each run:
+
+- `cssdm-smx-<sha>`: compiled `.smx` files
+- `cssdm-package-<sha>`: full packaged `cstrike` tree with compiled plugins under `addons/sourcemod/plugins/cssdm/`
+
+## Auto deploy (GitHub Actions -> LinuxGSM)
+
+The same workflow also supports automatic deploy to the server over SSH:
+
+- Deploy runs automatically on push to the repository default branch.
+- Deploy can also be run manually (`workflow_dispatch`) by setting `deploy=true`.
+- Manual runs can choose whether to restart LinuxGSM with `restart_server`.
+
+Required repository **secrets**:
+
+- `DEPLOY_SSH_HOST` (example: `css`)
+- `DEPLOY_SSH_USER` (example: `ubuntu`)
+- `DEPLOY_SSH_PORT` (example: `22`)
+- `DEPLOY_SSH_PRIVATE_KEY` (private key content for SSH auth)
+
+Optional repository/environment **variables**:
+
+- `DEPLOY_CSTRIKE_PATH` (default: `/home/cssserver/serverfiles/cstrike`)
+- `DEPLOY_BACKUP_DIR` (default: `/home/ubuntu/cssdm-backups`)
+- `DEPLOY_RESTART_CMD` (default: `/home/cssserver/cssserver restart`)
+
+Deploy behavior:
+
+- Creates a timestamped backup tarball of the live `cstrike` directory on remote host.
+- Syncs the built package with `rsync --delete` to keep server state aligned with repository package.
+- Restarts server based on trigger/input configuration.

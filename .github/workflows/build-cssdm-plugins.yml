@@ -1,0 +1,148 @@
+name: Build CSSDM Plugins
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Run deploy job after build"
+        required: false
+        type: boolean
+        default: false
+      restart_server:
+        description: "Restart LinuxGSM server during deploy"
+        required: false
+        type: boolean
+        default: true
+
+jobs:
+  compile:
+    name: Compile SourcePawn plugins
+    runs-on: ubuntu-latest
+
+    env:
+      SOURCEMOD_SERIES: "1.11"
+      PLUGIN_SOURCES: "dm_basics dm_bot_quotas dm_equipment dm_preset_spawns dm_spawn_protection"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download SourceMod compiler toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive_name="$(curl -fsSL "https://sm.alliedmods.net/smdrop/${SOURCEMOD_SERIES}/sourcemod-latest-linux")"
+          curl -fsSL "https://sm.alliedmods.net/smdrop/${SOURCEMOD_SERIES}/${archive_name}" -o /tmp/sourcemod.tar.gz
+          mkdir -p /tmp/sourcemod
+          tar -xzf /tmp/sourcemod.tar.gz -C /tmp/sourcemod
+          chmod +x /tmp/sourcemod/addons/sourcemod/scripting/spcomp
+          /tmp/sourcemod/addons/sourcemod/scripting/spcomp -h >/dev/null
+
+      - name: Compile CSSDM plugin sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/smx
+          for plugin in ${PLUGIN_SOURCES}; do
+            /tmp/sourcemod/addons/sourcemod/scripting/spcomp \
+              -i "/tmp/sourcemod/addons/sourcemod/scripting/include" \
+              -i "package/addons/sourcemod/scripting/include" \
+              -o "build/smx/${plugin}.smx" \
+              "package/addons/sourcemod/scripting/${plugin}.sp"
+          done
+
+      - name: Build distributable package with compiled binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf dist
+          cp -a package/. dist/
+          cp -f build/smx/*.smx dist/addons/sourcemod/plugins/cssdm/
+          tar -czf build/cssdm-package.tgz -C dist .
+
+      - name: Upload compiled plugin artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cssdm-smx-${{ github.sha }}
+          path: build/smx/*.smx
+          if-no-files-found: error
+
+      - name: Upload packaged cstrike tree
+        uses: actions/upload-artifact@v4
+        with:
+          name: cssdm-package-${{ github.sha }}
+          path: build/cssdm-package.tgz
+          if-no-files-found: error
+
+  deploy:
+    name: Deploy to LinuxGSM
+    runs-on: ubuntu-latest
+    needs: compile
+    if: >-
+      ${{
+        (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
+        || (github.event_name == 'workflow_dispatch' && inputs.deploy)
+      }}
+    environment: production
+
+    env:
+      SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
+      SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
+      SSH_PORT: ${{ secrets.DEPLOY_SSH_PORT }}
+      REMOTE_CSTRIKE_PATH: ${{ vars.DEPLOY_CSTRIKE_PATH }}
+      REMOTE_BACKUP_DIR: ${{ vars.DEPLOY_BACKUP_DIR }}
+      REMOTE_RESTART_CMD: ${{ vars.DEPLOY_RESTART_CMD }}
+
+    steps:
+      - name: Download packaged artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: cssdm-package-${{ github.sha }}
+          path: build
+
+      - name: Extract deploy payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p deploy
+          tar -xzf build/cssdm-package.tgz -C deploy
+
+      - name: Load SSH key
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+
+      - name: Add server host key
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "${SSH_HOST}" >> ~/.ssh/known_hosts
+
+      - name: Backup current remote cstrike folder
+        shell: bash
+        run: |
+          set -euo pipefail
+          remote_cstrike="${REMOTE_CSTRIKE_PATH:-/home/cssserver/serverfiles/cstrike}"
+          remote_backup="${REMOTE_BACKUP_DIR:-/home/ubuntu/cssdm-backups}"
+          ssh -p "${SSH_PORT:-22}" "${SSH_USER}@${SSH_HOST}" \
+            "set -euo pipefail; mkdir -p '${remote_backup}'; ts=\$(date +%Y%m%d-%H%M%S); tar -czf '${remote_backup}/cstrike-\${ts}.tar.gz' -C '${remote_cstrike}' ."
+
+      - name: Sync package to remote server
+        shell: bash
+        run: |
+          set -euo pipefail
+          remote_cstrike="${REMOTE_CSTRIKE_PATH:-/home/cssserver/serverfiles/cstrike}"
+          rsync -az --delete --mkpath -e "ssh -p ${SSH_PORT:-22}" deploy/ "${SSH_USER}@${SSH_HOST}:${remote_cstrike}/"
+
+      - name: Restart LinuxGSM server
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.restart_server) }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          restart_cmd="${REMOTE_RESTART_CMD:-/home/cssserver/cssserver restart}"
+          ssh -p "${SSH_PORT:-22}" "${SSH_USER}@${SSH_HOST}" "${restart_cmd}"
