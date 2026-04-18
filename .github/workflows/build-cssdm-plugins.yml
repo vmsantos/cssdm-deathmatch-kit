@@ -24,12 +24,12 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      SOURCEMOD_SERIES: "1.11"
+      SOURCEMOD_SERIES: "1.10"
       PLUGIN_SOURCES: "dm_basics dm_bot_quotas dm_equipment dm_preset_spawns dm_spawn_protection"
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Download SourceMod compiler toolchain
         shell: bash
@@ -48,11 +48,14 @@ jobs:
           set -euo pipefail
           mkdir -p build/smx
           for plugin in ${PLUGIN_SOURCES}; do
+            echo "::group::Compiling ${plugin}.sp"
             /tmp/sourcemod/addons/sourcemod/scripting/spcomp \
               -i "/tmp/sourcemod/addons/sourcemod/scripting/include" \
               -i "package/addons/sourcemod/scripting/include" \
               -o "build/smx/${plugin}.smx" \
-              "package/addons/sourcemod/scripting/${plugin}.sp"
+              "package/addons/sourcemod/scripting/${plugin}.sp" \
+              || { echo "::error::Failed compiling ${plugin}.sp"; exit 1; }
+            echo "::endgroup::"
           done
 
       - name: Build distributable package with compiled binaries
