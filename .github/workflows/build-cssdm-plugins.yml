@@ -221,7 +221,4 @@ jobs:
         run: |
           set -euo pipefail
           restart_cmd="${REMOTE_RESTART_CMD:-/home/cssserver/cssserver restart}"
-          if [[ "${REMOTE_USE_SUDO:-true}" == "true" ]]; then
-            restart_cmd="sudo -n ${restart_cmd}"
-          fi
           ssh -o BatchMode=yes deploy-target "${restart_cmd}"

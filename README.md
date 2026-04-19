@@ -59,7 +59,7 @@ Deploy behavior:
 
 - Optionally creates a timestamped backup tarball of the live `cstrike` directory on remote host.
 - Syncs the built package by uploading a tarball and extracting it on remote host (does not require remote `rsync`).
-- Restarts server based on trigger/input configuration.
-- Backup/sync/restart run with `sudo` by default (set `DEPLOY_USE_SUDO=false` only if remote user already owns all files/commands).
+- Restarts server based on trigger/input configuration (without `sudo`, as required by LinuxGSM).
+- Backup/sync run with `sudo` by default (set `DEPLOY_USE_SUDO=false` only if remote user already owns all files/commands).
 - Deploy uses SSH keepalive and retries backup automatically to reduce intermittent `Broken pipe` failures.
 - When sudo is enabled, the workflow uses non-interactive sudo (`sudo -n`), so remote user must have passwordless sudo for required commands.
