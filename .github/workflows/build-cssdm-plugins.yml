@@ -223,10 +223,11 @@ jobs:
           set -euo pipefail
           restart_cmd="${REMOTE_RESTART_CMD:-/home/cssserver/cssserver restart}"
           service_user="${REMOTE_SERVICE_USER:-cssserver}"
+          bash_wrap() { printf "/bin/bash -lc %q" "$1"; }
           if [[ "${service_user}" == "${SSH_USER}" || -z "${service_user}" ]]; then
-            run_remote() { ssh -o BatchMode=yes deploy-target "$1"; }
+            run_remote() { ssh -o BatchMode=yes deploy-target "$(bash_wrap "$1")"; }
           else
-            run_remote() { ssh -o BatchMode=yes deploy-target "sudo -n -H -u '${service_user}' $1"; }
+            run_remote() { ssh -o BatchMode=yes deploy-target "sudo -n -H -u '${service_user}' $(bash_wrap "$1")"; }
           fi
           if run_remote "${restart_cmd}"; then
             exit 0
