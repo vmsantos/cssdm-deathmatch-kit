@@ -226,5 +226,9 @@ jobs:
           if [[ "${service_user}" == "${SSH_USER}" || -z "${service_user}" ]]; then
             ssh -o BatchMode=yes deploy-target "${restart_cmd}"
           else
-            ssh -o BatchMode=yes deploy-target "sudo -n -u '${service_user}' ${restart_cmd}"
+            if ! ssh -o BatchMode=yes deploy-target "sudo -n -H -u '${service_user}' ${restart_cmd}"; then
+              echo "::warning::restart failed, attempting stop/start fallback"
+              ssh -o BatchMode=yes deploy-target "sudo -n -H -u '${service_user}' /home/cssserver/cssserver stop || true"
+              ssh -o BatchMode=yes deploy-target "sudo -n -H -u '${service_user}' /home/cssserver/cssserver start"
+            fi
           fi
