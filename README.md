@@ -52,6 +52,7 @@ Optional repository/environment **variables**:
 - `DEPLOY_CSTRIKE_PATH` (default: `/home/cssserver/serverfiles/cstrike`)
 - `DEPLOY_BACKUP_DIR` (default: `/home/ubuntu/cssdm-backups`)
 - `DEPLOY_RESTART_CMD` (default: `/home/cssserver/cssserver restart`)
+- `DEPLOY_SERVICE_USER` (default: `cssserver`; user that should run LinuxGSM restart command)
 - `DEPLOY_USE_SUDO` (default: `true`)
 - `DEPLOY_RUN_BACKUP` (default: `false`; set `true` to run backup on push deploys)
 
@@ -59,7 +60,7 @@ Deploy behavior:
 
 - Optionally creates a timestamped backup tarball of the live `cstrike` directory on remote host.
 - Syncs the built package by uploading a tarball and extracting it on remote host (does not require remote `rsync`).
-- Restarts server based on trigger/input configuration (without `sudo`, as required by LinuxGSM).
+- Restarts server based on trigger/input configuration under `DEPLOY_SERVICE_USER` (default `cssserver`).
 - Backup/sync run with `sudo` by default (set `DEPLOY_USE_SUDO=false` only if remote user already owns all files/commands).
 - Deploy uses SSH keepalive and retries backup automatically to reduce intermittent `Broken pipe` failures.
 - When sudo is enabled, the workflow uses non-interactive sudo (`sudo -n`), so remote user must have passwordless sudo for required commands.

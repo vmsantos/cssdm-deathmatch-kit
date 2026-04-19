@@ -124,6 +124,7 @@ jobs:
       REMOTE_RESTART_CMD: ${{ vars.DEPLOY_RESTART_CMD }}
       REMOTE_USE_SUDO: ${{ vars.DEPLOY_USE_SUDO }}
       REMOTE_RUN_BACKUP: ${{ vars.DEPLOY_RUN_BACKUP }}
+      REMOTE_SERVICE_USER: ${{ vars.DEPLOY_SERVICE_USER }}
 
     steps:
       - name: Download packaged artifact
@@ -221,4 +222,9 @@ jobs:
         run: |
           set -euo pipefail
           restart_cmd="${REMOTE_RESTART_CMD:-/home/cssserver/cssserver restart}"
-          ssh -o BatchMode=yes deploy-target "${restart_cmd}"
+          service_user="${REMOTE_SERVICE_USER:-cssserver}"
+          if [[ "${service_user}" == "${SSH_USER}" || -z "${service_user}" ]]; then
+            ssh -o BatchMode=yes deploy-target "${restart_cmd}"
+          else
+            ssh -o BatchMode=yes deploy-target "sudo -n -u '${service_user}' ${restart_cmd}"
+          fi
