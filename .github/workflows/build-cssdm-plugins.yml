@@ -227,10 +227,11 @@ jobs:
         run: |
           set -euo pipefail
           service_user="${REMOTE_SERVICE_USER:-cssserver}"
+          remote_shell() { printf "/bin/bash -lc %q" "$1"; }
           if [[ "${service_user}" == "${SSH_USER}" || -z "${service_user}" ]]; then
-            run_remote() { ssh -o BatchMode=yes deploy-target "$1"; }
+            run_remote() { ssh -o BatchMode=yes deploy-target "$(remote_shell "$1")"; }
           else
-            run_remote() { ssh -o BatchMode=yes deploy-target "sudo -n -H -u '${service_user}' $1"; }
+            run_remote() { ssh -o BatchMode=yes deploy-target "sudo -n -H -u '${service_user}' $(remote_shell "$1")"; }
           fi
           run_remote "cd /home/cssserver && curl -fsSL https://linuxgsm.sh -o linuxgsm.sh && chmod +x linuxgsm.sh && ./linuxgsm.sh cssserver"
           run_remote "cd /home/cssserver && ./cssserver update-lgsm || true"
