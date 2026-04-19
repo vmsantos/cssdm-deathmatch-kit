@@ -14,7 +14,7 @@ on:
         description: "Restart LinuxGSM server during deploy"
         required: false
         type: boolean
-        default: false
+        default: true
       run_backup:
         description: "Run remote backup before deploy"
         required: false
@@ -125,7 +125,6 @@ jobs:
       REMOTE_USE_SUDO: ${{ vars.DEPLOY_USE_SUDO }}
       REMOTE_RUN_BACKUP: ${{ vars.DEPLOY_RUN_BACKUP }}
       REMOTE_SERVICE_USER: ${{ vars.DEPLOY_SERVICE_USER }}
-      REMOTE_RESTART_ON_PUSH: ${{ vars.DEPLOY_RESTART_ON_PUSH }}
 
     steps:
       - name: Download packaged artifact
@@ -218,15 +217,23 @@ jobs:
           done
 
       - name: Restart LinuxGSM server
-        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.restart_server) || (github.event_name == 'push' && vars.DEPLOY_RESTART_ON_PUSH == 'true') }}
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.restart_server) }}
         shell: bash
         run: |
           set -euo pipefail
-          restart_cmd="${REMOTE_RESTART_CMD:-cd /home/cssserver && ./cssserver restart}"
+          restart_cmd="${REMOTE_RESTART_CMD:-/home/cssserver/cssserver restart}"
           service_user="${REMOTE_SERVICE_USER:-cssserver}"
-          restart_cmd_escaped="$(printf '%q' "${restart_cmd}")"
-          if [[ "${service_user}" == "${SSH_USER}" || -z "${service_user}" ]]; then
-            ssh -o BatchMode=yes deploy-target "bash -lc ${restart_cmd_escaped}"
+          restart_script="${restart_cmd%% *}"
+          restart_args="${restart_cmd#${restart_script}}"
+          if [[ "${restart_script}" = /* ]]; then
+            restart_dir="$(dirname "${restart_script}")"
+            restart_bin="$(basename "${restart_script}")"
+            remote_restart="cd '${restart_dir}' && ./'${restart_bin}'${restart_args}"
           else
-            ssh -o BatchMode=yes deploy-target "sudo -n -iu '${service_user}' bash -lc ${restart_cmd_escaped}"
+            remote_restart="${restart_cmd}"
+          fi
+          if [[ "${service_user}" == "${SSH_USER}" || -z "${service_user}" ]]; then
+            ssh -o BatchMode=yes deploy-target "bash -lc \"${remote_restart}\""
+          else
+            ssh -o BatchMode=yes deploy-target "sudo -n -iu '${service_user}' bash -lc \"${remote_restart}\""
           fi
