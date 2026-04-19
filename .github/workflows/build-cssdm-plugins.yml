@@ -224,11 +224,17 @@ jobs:
           restart_cmd="${REMOTE_RESTART_CMD:-/home/cssserver/cssserver restart}"
           service_user="${REMOTE_SERVICE_USER:-cssserver}"
           if [[ "${service_user}" == "${SSH_USER}" || -z "${service_user}" ]]; then
-            ssh -o BatchMode=yes deploy-target "${restart_cmd}"
+            run_remote() { ssh -o BatchMode=yes deploy-target "$1"; }
           else
-            if ! ssh -o BatchMode=yes deploy-target "sudo -n -H -u '${service_user}' ${restart_cmd}"; then
-              echo "::warning::restart failed, attempting stop/start fallback"
-              ssh -o BatchMode=yes deploy-target "sudo -n -H -u '${service_user}' /home/cssserver/cssserver stop || true"
-              ssh -o BatchMode=yes deploy-target "sudo -n -H -u '${service_user}' /home/cssserver/cssserver start"
-            fi
+            run_remote() { ssh -o BatchMode=yes deploy-target "sudo -n -H -u '${service_user}' $1"; }
           fi
+          if run_remote "${restart_cmd}"; then
+            exit 0
+          fi
+          echo "::warning::LinuxGSM command failed, trying systemd restart"
+          if ssh -o BatchMode=yes deploy-target "sudo -n systemctl restart cssserver"; then
+            exit 0
+          fi
+          echo "::warning::systemd restart failed, trying LinuxGSM stop/start"
+          run_remote "/home/cssserver/cssserver stop || true"
+          run_remote "/home/cssserver/cssserver start"
