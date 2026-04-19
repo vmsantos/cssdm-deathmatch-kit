@@ -37,7 +37,7 @@ The same workflow also supports automatic deploy to the server over SSH:
 
 - Deploy runs automatically on push to the repository default branch.
 - Deploy can also be run manually (`workflow_dispatch`).
-- Manual runs can choose whether to restart LinuxGSM with `restart_server`.
+- Manual runs can choose whether to restart LinuxGSM with `restart_server` (default: off).
 - Manual runs can optionally enable backup with `run_backup` (default: off).
 
 Required repository **secrets**:
@@ -55,12 +55,13 @@ Optional repository/environment **variables**:
 - `DEPLOY_SERVICE_USER` (default: `cssserver`; user that should run LinuxGSM restart command)
 - `DEPLOY_USE_SUDO` (default: `true`)
 - `DEPLOY_RUN_BACKUP` (default: `false`; set `true` to run backup on push deploys)
+- `DEPLOY_RESTART_ON_PUSH` (default: `false`; set `true` to restart automatically on push deploys)
 
 Deploy behavior:
 
 - Optionally creates a timestamped backup tarball of the live `cstrike` directory on remote host.
 - Syncs the built package by uploading a tarball and extracting it on remote host (does not require remote `rsync`).
-- Restarts server based on trigger/input configuration under `DEPLOY_SERVICE_USER` (default `cssserver`).
+- Restarts server only when explicitly requested (`restart_server=true`) or when `DEPLOY_RESTART_ON_PUSH=true`.
 - Backup/sync run with `sudo` by default (set `DEPLOY_USE_SUDO=false` only if remote user already owns all files/commands).
 - Deploy uses SSH keepalive and retries backup automatically to reduce intermittent `Broken pipe` failures.
 - When sudo is enabled, the workflow uses non-interactive sudo (`sudo -n`), so remote user must have passwordless sudo for required commands.

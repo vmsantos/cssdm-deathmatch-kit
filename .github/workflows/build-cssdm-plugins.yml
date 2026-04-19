@@ -14,7 +14,7 @@ on:
         description: "Restart LinuxGSM server during deploy"
         required: false
         type: boolean
-        default: true
+        default: false
       run_backup:
         description: "Run remote backup before deploy"
         required: false
@@ -125,6 +125,7 @@ jobs:
       REMOTE_USE_SUDO: ${{ vars.DEPLOY_USE_SUDO }}
       REMOTE_RUN_BACKUP: ${{ vars.DEPLOY_RUN_BACKUP }}
       REMOTE_SERVICE_USER: ${{ vars.DEPLOY_SERVICE_USER }}
+      REMOTE_RESTART_ON_PUSH: ${{ vars.DEPLOY_RESTART_ON_PUSH }}
 
     steps:
       - name: Download packaged artifact
@@ -217,7 +218,7 @@ jobs:
           done
 
       - name: Restart LinuxGSM server
-        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.restart_server) }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.restart_server) || (github.event_name == 'push' && vars.DEPLOY_RESTART_ON_PUSH == 'true') }}
         shell: bash
         run: |
           set -euo pipefail
