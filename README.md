@@ -39,6 +39,7 @@ The same workflow also supports automatic deploy to the server over SSH:
 - Deploy can also be run manually (`workflow_dispatch`).
 - Manual runs can choose whether to restart LinuxGSM with `restart_server` (default: on).
 - Manual runs can optionally enable backup with `run_backup` (default: off).
+- Manual runs can optionally repair LinuxGSM wrapper with `repair_lgsm` (default: on).
 
 Required repository **secrets**:
 

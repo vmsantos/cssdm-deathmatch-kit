@@ -20,6 +20,11 @@ on:
         required: false
         type: boolean
         default: false
+      repair_lgsm:
+        description: "Repair LinuxGSM script before restart"
+        required: false
+        type: boolean
+        default: true
 
 jobs:
   compile:
@@ -215,6 +220,21 @@ jobs:
             echo "::warning::Remote package sync failed (attempt ${attempt}); retrying"
             sleep 5
           done
+
+      - name: Repair LinuxGSM script
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.repair_lgsm }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          service_user="${REMOTE_SERVICE_USER:-cssserver}"
+          if [[ "${service_user}" == "${SSH_USER}" || -z "${service_user}" ]]; then
+            run_remote() { ssh -o BatchMode=yes deploy-target "$1"; }
+          else
+            run_remote() { ssh -o BatchMode=yes deploy-target "sudo -n -H -u '${service_user}' $1"; }
+          fi
+          run_remote "cd /home/cssserver && curl -fsSL https://linuxgsm.sh -o linuxgsm.sh && chmod +x linuxgsm.sh && ./linuxgsm.sh cssserver"
+          run_remote "cd /home/cssserver && ./cssserver update-lgsm || true"
+          run_remote "cd /home/cssserver && ./cssserver details || true"
 
       - name: Restart LinuxGSM server
         if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.restart_server) }}
