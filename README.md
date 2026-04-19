@@ -63,6 +63,7 @@ Deploy behavior:
 - Syncs the built package by uploading a tarball and extracting it on remote host (does not require remote `rsync`).
 - Restarts server automatically on push deploys, and on manual runs when `restart_server=true`.
 - If restart is unavailable, deploy attempts LinuxGSM stop/start, then live plugin reload via tmux session `cssserver`.
+- If all restart/apply methods fail, workflow logs a warning and still completes deploy (files are synced; server apply remains manual).
 - Backup/sync run with `sudo` by default (set `DEPLOY_USE_SUDO=false` only if remote user already owns all files/commands).
 - Deploy uses SSH keepalive and retries backup automatically to reduce intermittent `Broken pipe` failures.
 - When sudo is enabled, the workflow uses non-interactive sudo (`sudo -n`), so remote user must have passwordless sudo for required commands.

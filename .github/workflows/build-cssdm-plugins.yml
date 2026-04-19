@@ -234,6 +234,7 @@ jobs:
             run_remote() { ssh -o BatchMode=yes deploy-target "sudo -n -H -u '${service_user}' $(remote_shell "$1")"; }
           fi
           run_remote "cd /home/cssserver && curl -fsSL https://linuxgsm.sh -o linuxgsm.sh && chmod +x linuxgsm.sh && ./linuxgsm.sh cssserver"
+          run_remote "cd /home/cssserver && if [ -x ./cssserver-2 ]; then cp -f ./cssserver-2 ./cssserver && chmod +x ./cssserver; fi"
           run_remote "cd /home/cssserver && ./cssserver update-lgsm || true"
           run_remote "cd /home/cssserver && ./cssserver details || true"
 
@@ -265,5 +266,5 @@ jobs:
           if run_remote "tmux has-session -t cssserver" && run_remote "tmux send-keys -t cssserver 'sm plugins reload cssdm/dm_basics; sm plugins reload cssdm/dm_equipment; sm plugins reload cssdm/dm_bot_quotas; sm plugins reload cssdm/dm_spawn_protection; sm plugins reload cssdm/dm_preset_spawns; exec sourcemod/cssdm.cfg' C-m"; then
             exit 0
           fi
-          echo "::error::Could not restart or live-reload server process"
-          exit 1
+          echo "::warning::Could not restart or live-reload server process; deploy completed without restart"
+          exit 0
