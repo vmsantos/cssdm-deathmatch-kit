@@ -144,6 +144,16 @@ jobs:
           set -euo pipefail
           mkdir -p ~/.ssh
           ssh-keyscan -p "${SSH_PORT:-22}" -H "${SSH_HOST}" >> ~/.ssh/known_hosts
+          cat >> ~/.ssh/config <<EOF
+          Host deploy-target
+            HostName ${SSH_HOST}
+            User ${SSH_USER}
+            Port ${SSH_PORT:-22}
+            ServerAliveInterval 20
+            ServerAliveCountMax 6
+            TCPKeepAlive yes
+            StrictHostKeyChecking yes
+          EOF
 
       - name: Backup current remote cstrike folder
         shell: bash
@@ -153,10 +163,23 @@ jobs:
           remote_backup="${REMOTE_BACKUP_DIR:-/home/ubuntu/cssdm-backups}"
           sudo_prefix=""
           if [[ "${REMOTE_USE_SUDO:-true}" == "true" ]]; then
-            sudo_prefix="sudo "
+            sudo_prefix="sudo -n "
           fi
-          ssh -p "${SSH_PORT:-22}" "${SSH_USER}@${SSH_HOST}" \
-            "set -euo pipefail; ${sudo_prefix}mkdir -p '${remote_backup}'; ts=\$(date +%Y%m%d-%H%M%S); ${sudo_prefix}tar -czf '${remote_backup}/cstrike-\${ts}.tar.gz' -C '${remote_cstrike}' ."
+          remote_cmd="set -euo pipefail; ${sudo_prefix}mkdir -p '${remote_backup}'; ts=\$(date +%Y%m%d-%H%M%S); ${sudo_prefix}tar -czf '${remote_backup}/cstrike-\${ts}.tar.gz' -C '${remote_cstrike}' ."
+          if [[ "${REMOTE_USE_SUDO:-true}" == "true" ]]; then
+            remote_cmd="set -euo pipefail; sudo -n true; ${remote_cmd}"
+          fi
+          for attempt in 1 2 3; do
+            if ssh -o BatchMode=yes deploy-target "${remote_cmd}"; then
+              break
+            fi
+            if [[ "${attempt}" -eq 3 ]]; then
+              echo "::error::Remote backup failed after ${attempt} attempts"
+              exit 1
+            fi
+            echo "::warning::Remote backup failed (attempt ${attempt}); retrying"
+            sleep 5
+          done
 
       - name: Sync package to remote server
         shell: bash
@@ -164,9 +187,9 @@ jobs:
           set -euo pipefail
           remote_cstrike="${REMOTE_CSTRIKE_PATH:-/home/cssserver/serverfiles/cstrike}"
           if [[ "${REMOTE_USE_SUDO:-true}" == "true" ]]; then
-            rsync -az --delete --mkpath --rsync-path="sudo rsync" -e "ssh -p ${SSH_PORT:-22}" deploy/ "${SSH_USER}@${SSH_HOST}:${remote_cstrike}/"
+            rsync -az --delete --mkpath --rsync-path="sudo -n rsync" -e "ssh -o BatchMode=yes" deploy/ "deploy-target:${remote_cstrike}/"
           else
-            rsync -az --delete --mkpath -e "ssh -p ${SSH_PORT:-22}" deploy/ "${SSH_USER}@${SSH_HOST}:${remote_cstrike}/"
+            rsync -az --delete --mkpath -e "ssh -o BatchMode=yes" deploy/ "deploy-target:${remote_cstrike}/"
           fi
 
       - name: Restart LinuxGSM server
@@ -176,6 +199,6 @@ jobs:
           set -euo pipefail
           restart_cmd="${REMOTE_RESTART_CMD:-/home/cssserver/cssserver restart}"
           if [[ "${REMOTE_USE_SUDO:-true}" == "true" ]]; then
-            restart_cmd="sudo ${restart_cmd}"
+            restart_cmd="sudo -n ${restart_cmd}"
           fi
-          ssh -p "${SSH_PORT:-22}" "${SSH_USER}@${SSH_HOST}" "${restart_cmd}"
+          ssh -o BatchMode=yes deploy-target "${restart_cmd}"

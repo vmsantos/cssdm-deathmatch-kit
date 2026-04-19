@@ -59,3 +59,5 @@ Deploy behavior:
 - Syncs the built package with `rsync --delete` to keep server state aligned with repository package.
 - Restarts server based on trigger/input configuration.
 - Backup/sync/restart run with `sudo` by default (set `DEPLOY_USE_SUDO=false` only if remote user already owns all files/commands).
+- Deploy uses SSH keepalive and retries backup automatically to reduce intermittent `Broken pipe` failures.
+- When sudo is enabled, the workflow uses non-interactive sudo (`sudo -n`), so remote user must have passwordless sudo for required commands.
