@@ -51,7 +51,7 @@ Optional repository/environment **variables**:
 
 - `DEPLOY_CSTRIKE_PATH` (default: `/home/cssserver/serverfiles/cstrike`)
 - `DEPLOY_BACKUP_DIR` (default: `/home/ubuntu/cssdm-backups`)
-- `DEPLOY_RESTART_CMD` (default: `/home/cssserver/cssserver restart`)
+- `DEPLOY_RESTART_CMD` (default: `cd /home/cssserver && ./cssserver restart`)
 - `DEPLOY_SERVICE_USER` (default: `cssserver`; user that should run LinuxGSM restart command)
 - `DEPLOY_USE_SUDO` (default: `true`)
 - `DEPLOY_RUN_BACKUP` (default: `false`; set `true` to run backup on push deploys)

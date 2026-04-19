@@ -221,15 +221,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          restart_cmd="${REMOTE_RESTART_CMD:-/home/cssserver/cssserver restart}"
+          restart_cmd="${REMOTE_RESTART_CMD:-cd /home/cssserver && ./cssserver restart}"
           service_user="${REMOTE_SERVICE_USER:-cssserver}"
-          restart_script="${restart_cmd%% *}"
-          restart_args="${restart_cmd#${restart_script}}"
-          restart_dir="$(dirname "${restart_script}")"
-          restart_bin="$(basename "${restart_script}")"
-          remote_restart="cd '${restart_dir}' && ./'${restart_bin}'${restart_args}"
+          restart_cmd_escaped="$(printf '%q' "${restart_cmd}")"
           if [[ "${service_user}" == "${SSH_USER}" || -z "${service_user}" ]]; then
-            ssh -o BatchMode=yes deploy-target "${remote_restart}"
+            ssh -o BatchMode=yes deploy-target "bash -lc ${restart_cmd_escaped}"
           else
-            ssh -o BatchMode=yes deploy-target "sudo -n -u '${service_user}' bash -lc \"${remote_restart}\""
+            ssh -o BatchMode=yes deploy-target "sudo -n -iu '${service_user}' bash -lc ${restart_cmd_escaped}"
           fi
