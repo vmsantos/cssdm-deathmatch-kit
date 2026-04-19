@@ -15,6 +15,11 @@ on:
         required: false
         type: boolean
         default: true
+      run_backup:
+        description: "Run remote backup before deploy"
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   compile:
@@ -118,6 +123,7 @@ jobs:
       REMOTE_BACKUP_DIR: ${{ vars.DEPLOY_BACKUP_DIR }}
       REMOTE_RESTART_CMD: ${{ vars.DEPLOY_RESTART_CMD }}
       REMOTE_USE_SUDO: ${{ vars.DEPLOY_USE_SUDO }}
+      REMOTE_RUN_BACKUP: ${{ vars.DEPLOY_RUN_BACKUP }}
 
     steps:
       - name: Download packaged artifact
@@ -156,6 +162,7 @@ jobs:
           EOF
 
       - name: Backup current remote cstrike folder
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_backup) || (github.event_name == 'push' && vars.DEPLOY_RUN_BACKUP == 'true') }}
         shell: bash
         run: |
           set -euo pipefail
