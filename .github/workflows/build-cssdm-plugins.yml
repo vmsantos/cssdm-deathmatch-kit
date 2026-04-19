@@ -227,7 +227,7 @@ jobs:
           restart_args="${restart_cmd#${restart_script}}"
           restart_dir="$(dirname "${restart_script}")"
           restart_bin="$(basename "${restart_script}")"
-          remote_restart="set -euo pipefail; cd '${restart_dir}'; ./'${restart_bin}'${restart_args}"
+          remote_restart="cd '${restart_dir}' && ./'${restart_bin}'${restart_args}"
           if [[ "${service_user}" == "${SSH_USER}" || -z "${service_user}" ]]; then
             ssh -o BatchMode=yes deploy-target "${remote_restart}"
           else
