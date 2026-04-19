@@ -236,5 +236,12 @@ jobs:
             exit 0
           fi
           echo "::warning::systemd restart failed, trying LinuxGSM stop/start"
-          run_remote "/home/cssserver/cssserver stop || true"
-          run_remote "/home/cssserver/cssserver start"
+          if run_remote "/home/cssserver/cssserver stop || true" && run_remote "/home/cssserver/cssserver start"; then
+            exit 0
+          fi
+          echo "::warning::stop/start failed, trying live plugin reload through tmux"
+          if run_remote "tmux has-session -t cssserver" && run_remote "tmux send-keys -t cssserver 'sm plugins reload cssdm/dm_basics; sm plugins reload cssdm/dm_equipment; sm plugins reload cssdm/dm_bot_quotas; sm plugins reload cssdm/dm_spawn_protection; sm plugins reload cssdm/dm_preset_spawns; exec sourcemod/cssdm.cfg' C-m"; then
+            exit 0
+          fi
+          echo "::error::Could not restart or live-reload server process"
+          exit 1
