@@ -206,7 +206,7 @@ jobs:
           if [[ "${REMOTE_USE_SUDO:-true}" == "true" ]]; then
             sudo_prefix="sudo -n "
           fi
-          remote_cmd="set -euo pipefail; ${sudo_prefix}mkdir -p '${remote_cstrike}'; ${sudo_prefix}find '${remote_cstrike}' -mindepth 1 -maxdepth 1 -exec rm -rf {} +; ${sudo_prefix}tar -xzf '${remote_tmp}' -C '${remote_cstrike}'; ${sudo_prefix}chown -R '${service_user}:${service_user}' '${remote_serverfiles}' || true; rm -f '${remote_tmp}'"
+          remote_cmd="set -euo pipefail; ${sudo_prefix}mkdir -p '${remote_cstrike}'; ${sudo_prefix}tar -xzf '${remote_tmp}' -C '${remote_cstrike}'; ${sudo_prefix}mkdir -p '${remote_cstrike}/logs' '${remote_cstrike}/cfg'; ${sudo_prefix}chown -R '${service_user}:${service_user}' '${remote_serverfiles}' || true; rm -f '${remote_tmp}'"
           if [[ "${REMOTE_USE_SUDO:-true}" == "true" ]]; then
             remote_cmd="set -euo pipefail; sudo -n true; ${remote_cmd}"
           fi
@@ -222,6 +222,25 @@ jobs:
             echo "::warning::Remote package sync failed (attempt ${attempt}); retrying"
             sleep 5
           done
+      
+      - name: Recover missing base server files
+        shell: bash
+        run: |
+          set -euo pipefail
+          service_user="${REMOTE_SERVICE_USER:-cssserver}"
+          remote_cstrike="${REMOTE_CSTRIKE_PATH:-/home/cssserver/serverfiles/cstrike}"
+          remote_serverfiles="$(dirname "${remote_cstrike}")"
+          bash_wrap() { printf "/bin/bash -lc %q" "cd /home/cssserver && $1"; }
+          if [[ "${service_user}" == "${SSH_USER}" || -z "${service_user}" ]]; then
+            run_remote() { ssh -o BatchMode=yes deploy-target "$(bash_wrap "$1")"; }
+          else
+            run_remote() { ssh -o BatchMode=yes deploy-target "sudo -n -H -u '${service_user}' $(bash_wrap "$1")"; }
+          fi
+          if ! run_remote "[ -f '${remote_cstrike}/gameinfo.txt' ] && [ -x '${remote_serverfiles}/srcds_run' ]"; then
+            echo "::warning::Core game files missing after deploy, running LinuxGSM update"
+            run_remote "/home/cssserver/cssserver update"
+          fi
+          run_remote "mkdir -p '${remote_cstrike}/logs' '${remote_cstrike}/cfg'"
 
       - name: Repair LinuxGSM script
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.repair_lgsm }}
@@ -268,5 +287,5 @@ jobs:
           if run_remote "tmux has-session -t cssserver" && run_remote "tmux send-keys -t cssserver 'sm plugins reload cssdm/dm_basics; sm plugins reload cssdm/dm_equipment; sm plugins reload cssdm/dm_bot_quotas; sm plugins reload cssdm/dm_spawn_protection; sm plugins reload cssdm/dm_preset_spawns; exec sourcemod/cssdm.cfg' C-m"; then
             exit 0
           fi
-          echo "::warning::Could not restart or live-reload server process; deploy completed without restart"
-          exit 0
+          echo "::error::Could not restart or live-reload server process"
+          exit 1
