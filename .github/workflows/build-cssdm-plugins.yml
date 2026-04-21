@@ -199,13 +199,14 @@ jobs:
         run: |
           set -euo pipefail
           remote_cstrike="${REMOTE_CSTRIKE_PATH:-/home/cssserver/serverfiles/cstrike}"
+          remote_serverfiles="$(dirname "${remote_cstrike}")"
           remote_tmp="/tmp/cssdm-deploy-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tgz"
           service_user="${REMOTE_SERVICE_USER:-cssserver}"
           sudo_prefix=""
           if [[ "${REMOTE_USE_SUDO:-true}" == "true" ]]; then
             sudo_prefix="sudo -n "
           fi
-          remote_cmd="set -euo pipefail; ${sudo_prefix}mkdir -p '${remote_cstrike}'; ${sudo_prefix}find '${remote_cstrike}' -mindepth 1 -maxdepth 1 -exec rm -rf {} +; ${sudo_prefix}tar -xzf '${remote_tmp}' -C '${remote_cstrike}'; ${sudo_prefix}chown -R '${service_user}:${service_user}' '${remote_cstrike}' || true; rm -f '${remote_tmp}'"
+          remote_cmd="set -euo pipefail; ${sudo_prefix}mkdir -p '${remote_cstrike}'; ${sudo_prefix}find '${remote_cstrike}' -mindepth 1 -maxdepth 1 -exec rm -rf {} +; ${sudo_prefix}tar -xzf '${remote_tmp}' -C '${remote_cstrike}'; ${sudo_prefix}chown -R '${service_user}:${service_user}' '${remote_serverfiles}' || true; rm -f '${remote_tmp}'"
           if [[ "${REMOTE_USE_SUDO:-true}" == "true" ]]; then
             remote_cmd="set -euo pipefail; sudo -n true; ${remote_cmd}"
           fi
