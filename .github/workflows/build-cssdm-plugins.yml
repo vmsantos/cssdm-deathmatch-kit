@@ -124,6 +124,8 @@ jobs:
       SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
       SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
       SSH_PORT: ${{ secrets.DEPLOY_SSH_PORT }}
+      SERVER_NAME: ${{ vars.DEPLOY_SERVER_NAME }}
+      SERVER_PASSWORD: ${{ secrets.DEPLOY_SERVER_PASSWORD }}
       REMOTE_CSTRIKE_PATH: ${{ vars.DEPLOY_CSTRIKE_PATH }}
       REMOTE_BACKUP_DIR: ${{ vars.DEPLOY_BACKUP_DIR }}
       REMOTE_RESTART_CMD: ${{ vars.DEPLOY_RESTART_CMD }}
@@ -241,6 +243,31 @@ jobs:
             run_remote "/home/cssserver/cssserver update"
           fi
           run_remote "mkdir -p '${remote_cstrike}/logs' '${remote_cstrike}/cfg'"
+      
+      - name: Ensure server is publicly joinable
+        shell: bash
+        run: |
+          set -euo pipefail
+          service_user="${REMOTE_SERVICE_USER:-cssserver}"
+          remote_cstrike="${REMOTE_CSTRIKE_PATH:-/home/cssserver/serverfiles/cstrike}"
+          server_name="${SERVER_NAME:-Amostradinhos}"
+          server_password="${SERVER_PASSWORD:-facada1212}"
+          bash_wrap() { printf "/bin/bash -lc %q" "cd /home/cssserver && $1"; }
+          if [[ "${service_user}" == "${SSH_USER}" || -z "${service_user}" ]]; then
+            run_remote() { ssh -o BatchMode=yes deploy-target "$(bash_wrap "$1")"; }
+          else
+            run_remote() { ssh -o BatchMode=yes deploy-target "sudo -n -H -u '${service_user}' $(bash_wrap "$1")"; }
+          fi
+          run_remote "cat > '${remote_cstrike}/cfg/cssserver.cfg' <<'EOF'
+hostname \"${server_name}\"
+sv_password \"${server_password}\"
+sv_lan 0
+sv_region 255
+mp_timelimit 20
+mp_autoteambalance 0
+mp_limitteams 0
+exec sourcemod/cssdm.cfg
+EOF"
 
       - name: Repair LinuxGSM script
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.repair_lgsm }}
@@ -289,3 +316,15 @@ jobs:
           fi
           echo "::error::Could not restart or live-reload server process"
           exit 1
+
+      - name: Verify game server port is listening
+        shell: bash
+        run: |
+          set -euo pipefail
+          remote_cstrike="${REMOTE_CSTRIKE_PATH:-/home/cssserver/serverfiles/cstrike}"
+          if ! ssh -o BatchMode=yes deploy-target "sudo -n ss -lunp | grep -q ':27015'"; then
+            echo "::error::CSS server process is not listening on UDP 27015"
+            ssh -o BatchMode=yes deploy-target "sudo -n ss -lunp || true"
+            ssh -o BatchMode=yes deploy-target "sudo -n tail -n 120 '${remote_cstrike}/console.log' || true"
+            exit 1
+          fi
