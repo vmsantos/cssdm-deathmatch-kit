@@ -96,6 +96,7 @@ jobs:
           rm -rf dist
           cp -a package/. dist/
           cp -f build/smx/*.smx dist/addons/sourcemod/plugins/cssdm/
+          cp -f build/smx/*.smx dist/addons/sourcemod/plugins/
           tar -czf build/cssdm-package.tgz -C dist .
 
       - name: Upload compiled plugin artifacts
@@ -371,6 +372,8 @@ jobs:
         run: |
           set -euo pipefail
           remote_cstrike="${REMOTE_CSTRIKE_PATH:-/home/cssserver/serverfiles/cstrike}"
+          ssh -o BatchMode=yes deploy-target "sudo -n test -f '${remote_cstrike}/addons/sourcemod/plugins/dm_basics.smx'"
+          ssh -o BatchMode=yes deploy-target "sudo -n test -f '${remote_cstrike}/addons/sourcemod/plugins/dm_equipment.smx'"
           ssh -o BatchMode=yes deploy-target "sudo -n test -f '${remote_cstrike}/addons/sourcemod/plugins/cssdm/dm_basics.smx'"
           ssh -o BatchMode=yes deploy-target "sudo -n test -f '${remote_cstrike}/addons/sourcemod/plugins/cssdm/dm_equipment.smx'"
           ssh -o BatchMode=yes deploy-target "sudo -n test -f '${remote_cstrike}/cfg/cssdm/cssdm.cfg'"
