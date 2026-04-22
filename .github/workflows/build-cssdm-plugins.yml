@@ -258,16 +258,16 @@ jobs:
           else
             run_remote() { ssh -o BatchMode=yes deploy-target "sudo -n -H -u '${service_user}' $(bash_wrap "$1")"; }
           fi
-          run_remote "cat > '${remote_cstrike}/cfg/cssserver.cfg' <<'EOF'
-hostname \"${server_name}\"
-sv_password \"${server_password}\"
-sv_lan 0
-sv_region 255
-mp_timelimit 20
-mp_autoteambalance 0
-mp_limitteams 0
-exec sourcemod/cssdm.cfg
-EOF"
+          run_remote "printf '%s\n' \
+            \"hostname \\\"${server_name}\\\"\" \
+            \"sv_password \\\"${server_password}\\\"\" \
+            \"sv_lan 0\" \
+            \"sv_region 255\" \
+            \"mp_timelimit 20\" \
+            \"mp_autoteambalance 0\" \
+            \"mp_limitteams 0\" \
+            \"exec sourcemod/cssdm.cfg\" \
+            > '${remote_cstrike}/cfg/cssserver.cfg'"
 
       - name: Repair LinuxGSM script
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.repair_lgsm }}
