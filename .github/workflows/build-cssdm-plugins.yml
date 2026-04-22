@@ -322,9 +322,24 @@ jobs:
         run: |
           set -euo pipefail
           remote_cstrike="${REMOTE_CSTRIKE_PATH:-/home/cssserver/serverfiles/cstrike}"
-          if ! ssh -o BatchMode=yes deploy-target "sudo -n ss -lunp | grep -q ':27015'"; then
-            echo "::error::CSS server process is not listening on UDP 27015"
-            ssh -o BatchMode=yes deploy-target "sudo -n ss -lunp || true"
-            ssh -o BatchMode=yes deploy-target "sudo -n tail -n 120 '${remote_cstrike}/console.log' || true"
-            exit 1
+          service_user="${REMOTE_SERVICE_USER:-cssserver}"
+          bash_wrap() { printf "/bin/bash -lc %q" "cd /home/cssserver && $1"; }
+          if [[ "${service_user}" == "${SSH_USER}" || -z "${service_user}" ]]; then
+            run_remote() { ssh -o BatchMode=yes deploy-target "$(bash_wrap "$1")"; }
+          else
+            run_remote() { ssh -o BatchMode=yes deploy-target "sudo -n -H -u '${service_user}' $(bash_wrap "$1")"; }
           fi
+          for _ in 1 2 3 4 5 6; do
+            if ssh -o BatchMode=yes deploy-target "sudo -n ss -lunp | grep -q ':27015'"; then
+              echo "UDP 27015 is listening"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::CSS server process is not listening on UDP 27015"
+          ssh -o BatchMode=yes deploy-target "sudo -n ss -lunp || true"
+          run_remote "/home/cssserver/cssserver details || true"
+          run_remote "ls -la /home/cssserver/log || true"
+          run_remote "tail -n 120 /home/cssserver/log/server-console.log || true"
+          run_remote "tail -n 120 '${remote_cstrike}/console.log' || true"
+          exit 1
