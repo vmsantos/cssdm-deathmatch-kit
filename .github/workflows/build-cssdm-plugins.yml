@@ -122,6 +122,8 @@ jobs:
 
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+      SOURCEMOD_SERIES: "1.11"
+      METAMOD_SERIES: "1.11"
       SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
       SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
       SSH_PORT: ${{ secrets.DEPLOY_SSH_PORT }}
@@ -147,6 +149,49 @@ jobs:
           set -euo pipefail
           mkdir -p deploy
           tar -xzf build/cssdm-package.tgz -C deploy
+
+      - name: Download MetaMod and SourceMod runtimes
+        shell: bash
+        run: |
+          set -euo pipefail
+          resolve_archive() {
+            local url="$1"
+            local name
+            name="$(curl -fsSL "${url}" | tr -d '\r\n')"
+            if [[ -z "${name}" || "${name}" == *"Not Found"* || "${name}" == *"<"* ]]; then
+              return 1
+            fi
+            printf '%s\n' "${name}"
+          }
+
+          sm_series="${SOURCEMOD_SERIES}"
+          sm_archive="$(resolve_archive "https://sm.alliedmods.net/smdrop/${sm_series}/sourcemod-latest-linux" || true)"
+          if [[ -z "${sm_archive}" ]]; then
+            sm_series="1.10"
+            sm_archive="$(resolve_archive "https://sm.alliedmods.net/smdrop/${sm_series}/sourcemod-latest-linux")"
+          fi
+
+          mm_series="${METAMOD_SERIES}"
+          mm_archive="$(resolve_archive "https://mms.alliedmods.net/mmsdrop/${mm_series}/mmsource-latest-linux" || true)"
+          if [[ -z "${mm_archive}" ]]; then
+            mm_series="1.10"
+            mm_archive="$(resolve_archive "https://mms.alliedmods.net/mmsdrop/${mm_series}/mmsource-latest-linux")"
+          fi
+
+          curl -fL --retry 5 --retry-delay 2 --retry-all-errors \
+            "https://sm.alliedmods.net/smdrop/${sm_series}/${sm_archive}" \
+            -o /tmp/sourcemod-runtime.tar.gz
+          curl -fL --retry 5 --retry-delay 2 --retry-all-errors \
+            "https://mms.alliedmods.net/mmsdrop/${mm_series}/${mm_archive}" \
+            -o /tmp/metamod-runtime.tar.gz
+
+          rm -rf build/runtime
+          mkdir -p build/runtime
+          tar -xzf /tmp/sourcemod-runtime.tar.gz -C build/runtime
+          tar -xzf /tmp/metamod-runtime.tar.gz -C build/runtime
+          test -f build/runtime/addons/metamod.vdf
+          test -f build/runtime/addons/sourcemod/bin/sourcemod_mm_i486.so
+          tar -czf build/sm-runtime.tgz -C build/runtime addons cfg
 
       - name: Load SSH key
         uses: webfactory/ssh-agent@v0.9.0
@@ -245,6 +290,25 @@ jobs:
           fi
           run_remote "/home/cssserver/cssserver validate || true"
           run_remote "mkdir -p '${remote_cstrike}/logs' '${remote_cstrike}/cfg'"
+
+      - name: Install MetaMod and SourceMod runtimes
+        shell: bash
+        run: |
+          set -euo pipefail
+          remote_cstrike="${REMOTE_CSTRIKE_PATH:-/home/cssserver/serverfiles/cstrike}"
+          remote_serverfiles="$(dirname "${remote_cstrike}")"
+          remote_tmp="/tmp/css-runtime-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tgz"
+          service_user="${REMOTE_SERVICE_USER:-cssserver}"
+          sudo_prefix=""
+          if [[ "${REMOTE_USE_SUDO:-true}" == "true" ]]; then
+            sudo_prefix="sudo -n "
+          fi
+          remote_cmd="set -euo pipefail; ${sudo_prefix}mkdir -p '${remote_cstrike}'; ${sudo_prefix}tar -xzf '${remote_tmp}' -C '${remote_cstrike}'; ${sudo_prefix}chown -R '${service_user}:${service_user}' '${remote_serverfiles}' || true; rm -f '${remote_tmp}'"
+          if [[ "${REMOTE_USE_SUDO:-true}" == "true" ]]; then
+            remote_cmd="set -euo pipefail; sudo -n true; ${remote_cmd}"
+          fi
+          scp -o BatchMode=yes build/sm-runtime.tgz "deploy-target:${remote_tmp}"
+          ssh -o BatchMode=yes deploy-target "${remote_cmd}"
 
       - name: Re-apply CSSDM package after recovery
         shell: bash
@@ -372,6 +436,9 @@ jobs:
         run: |
           set -euo pipefail
           remote_cstrike="${REMOTE_CSTRIKE_PATH:-/home/cssserver/serverfiles/cstrike}"
+          ssh -o BatchMode=yes deploy-target "sudo -n test -f '${remote_cstrike}/addons/metamod.vdf'"
+          ssh -o BatchMode=yes deploy-target "sudo -n test -f '${remote_cstrike}/addons/metamod/bin/server_i486.so'"
+          ssh -o BatchMode=yes deploy-target "sudo -n test -f '${remote_cstrike}/addons/sourcemod/bin/sourcemod_mm_i486.so'"
           ssh -o BatchMode=yes deploy-target "sudo -n test -f '${remote_cstrike}/addons/sourcemod/plugins/dm_basics.smx'"
           ssh -o BatchMode=yes deploy-target "sudo -n test -f '${remote_cstrike}/addons/sourcemod/plugins/dm_equipment.smx'"
           ssh -o BatchMode=yes deploy-target "sudo -n test -f '${remote_cstrike}/addons/sourcemod/plugins/cssdm/dm_basics.smx'"
