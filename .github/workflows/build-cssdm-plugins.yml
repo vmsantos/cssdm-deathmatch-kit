@@ -242,6 +242,7 @@ jobs:
             echo "::warning::Core game files missing after deploy, running LinuxGSM update"
             run_remote "/home/cssserver/cssserver update"
           fi
+          run_remote "/home/cssserver/cssserver validate || true"
           run_remote "mkdir -p '${remote_cstrike}/logs' '${remote_cstrike}/cfg'"
       
       - name: Ensure server is publicly joinable
@@ -268,6 +269,7 @@ jobs:
             \"mp_limitteams 0\" \
             \"exec sourcemod/cssdm.cfg\" \
             > '${remote_cstrike}/cfg/cssserver.cfg'"
+          run_remote "cp -f '${remote_cstrike}/cfg/cssserver.cfg' '${remote_cstrike}/cfg/server.cfg'"
 
       - name: Repair LinuxGSM script
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.repair_lgsm }}
@@ -341,5 +343,6 @@ jobs:
           run_remote "/home/cssserver/cssserver details || true"
           run_remote "ls -la /home/cssserver/log || true"
           run_remote "tail -n 120 /home/cssserver/log/server-console.log || true"
+          run_remote "find /home/cssserver -maxdepth 4 -type f -name '*.log' -print | sort | tail -n 30 || true"
           run_remote "tail -n 120 '${remote_cstrike}/console.log' || true"
           exit 1
