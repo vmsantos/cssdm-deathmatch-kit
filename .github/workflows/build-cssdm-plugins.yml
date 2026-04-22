@@ -244,6 +244,25 @@ jobs:
           fi
           run_remote "/home/cssserver/cssserver validate || true"
           run_remote "mkdir -p '${remote_cstrike}/logs' '${remote_cstrike}/cfg'"
+
+      - name: Re-apply CSSDM package after recovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          remote_cstrike="${REMOTE_CSTRIKE_PATH:-/home/cssserver/serverfiles/cstrike}"
+          remote_serverfiles="$(dirname "${remote_cstrike}")"
+          remote_tmp="/tmp/cssdm-redeploy-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tgz"
+          service_user="${REMOTE_SERVICE_USER:-cssserver}"
+          sudo_prefix=""
+          if [[ "${REMOTE_USE_SUDO:-true}" == "true" ]]; then
+            sudo_prefix="sudo -n "
+          fi
+          remote_cmd="set -euo pipefail; ${sudo_prefix}mkdir -p '${remote_cstrike}'; ${sudo_prefix}tar -xzf '${remote_tmp}' -C '${remote_cstrike}'; ${sudo_prefix}chown -R '${service_user}:${service_user}' '${remote_serverfiles}' || true; rm -f '${remote_tmp}'"
+          if [[ "${REMOTE_USE_SUDO:-true}" == "true" ]]; then
+            remote_cmd="set -euo pipefail; sudo -n true; ${remote_cmd}"
+          fi
+          scp -o BatchMode=yes build/cssdm-package.tgz "deploy-target:${remote_tmp}"
+          ssh -o BatchMode=yes deploy-target "${remote_cmd}"
       
       - name: Ensure server is publicly joinable
         shell: bash
@@ -346,3 +365,12 @@ jobs:
           run_remote "find /home/cssserver -maxdepth 4 -type f -name '*.log' -print | sort | tail -n 30 || true"
           run_remote "tail -n 120 '${remote_cstrike}/console.log' || true"
           exit 1
+
+      - name: Verify CSSDM files deployed
+        shell: bash
+        run: |
+          set -euo pipefail
+          remote_cstrike="${REMOTE_CSTRIKE_PATH:-/home/cssserver/serverfiles/cstrike}"
+          ssh -o BatchMode=yes deploy-target "sudo -n test -f '${remote_cstrike}/addons/sourcemod/plugins/cssdm/dm_basics.smx'"
+          ssh -o BatchMode=yes deploy-target "sudo -n test -f '${remote_cstrike}/addons/sourcemod/plugins/cssdm/dm_equipment.smx'"
+          ssh -o BatchMode=yes deploy-target "sudo -n test -f '${remote_cstrike}/cfg/cssdm/cssdm.cfg'"
