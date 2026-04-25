@@ -1,0 +1,31 @@
+name: Package CSSDM
+
+on:
+  push:
+    branches:
+      - main
+      - cloud-agent/base-20260425
+      - "copilot/**"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build distributable package
+        run: bash ./build/package.sh dist
+
+      - name: Upload package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cssdm-package-${{ github.sha }}
+          path: dist
+          if-no-files-found: error
