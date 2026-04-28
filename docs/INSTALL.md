@@ -13,3 +13,9 @@
 ## Notes
 
 The package already contains the CS:S DM scripts, configuration files, and extension/plugin binaries from the build work.
+
+## Re-enabling CSSDM after a server downtime
+
+If the CSSDM stack was disabled for stability reasons, follow the layer-by-layer procedure
+in `docs/REACTIVATION.md`.  That document includes the go/no-go checklist, rollback steps,
+and log collection guide.

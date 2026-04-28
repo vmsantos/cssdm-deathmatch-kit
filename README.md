@@ -7,6 +7,8 @@ This repository stores the CS:S deathmatch plugin package that was prepared duri
 - `package/` - the distributable CSSDM package tree
 - `docs/INSTALL.md` - installation and verification steps
 - `docs/SERVER_NOTES.md` - server-specific settings captured during the setup
+- `docs/REACTIVATION.md` - gradual reactivation runbook (rollback, go/no-go criteria, log collection)
+- `.github/workflows/build.yml` - CI workflow that compiles plugins and packages releases
 
 ## Quick install
 

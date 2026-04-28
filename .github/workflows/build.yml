@@ -1,0 +1,86 @@
+name: Build and Package
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build:
+    name: Compile and package CSSDM plugins
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up SourceMod compiler
+        run: |
+          # Pin to a specific SourceMod 1.11 snapshot known to work with this plugin set.
+          # Update SM_BUILD if a newer snapshot is needed (e.g. for a compiler bug fix).
+          SM_VERSION="1.11"
+          SM_BUILD="1.11.0-git7186"
+          SM_URL="https://sm.alliedmods.net/smdrop/${SM_VERSION}/sourcemod-${SM_BUILD}-linux.tar.gz"
+          mkdir -p /tmp/sourcemod
+          curl -fsSL "$SM_URL" -o /tmp/sm.tar.gz
+          tar -xzf /tmp/sm.tar.gz -C /tmp/sourcemod
+          echo "SPCOMP=/tmp/sourcemod/addons/sourcemod/scripting/spcomp" >> "$GITHUB_ENV"
+          echo "SM_INCLUDE=/tmp/sourcemod/addons/sourcemod/scripting/include" >> "$GITHUB_ENV"
+
+      - name: Compile plugins
+        run: |
+          SCRIPTING_DIR="package/addons/sourcemod/scripting"
+          PLUGINS_DIR="package/addons/sourcemod/plugins/cssdm"
+          for sp in "$SCRIPTING_DIR"/dm_*.sp; do
+            name=$(basename "$sp" .sp)
+            echo "Compiling $name..."
+            "$SPCOMP" -i"$SCRIPTING_DIR/include" -i"$SM_INCLUDE" "$sp" -o "$PLUGINS_DIR/${name}.smx"
+          done
+
+      - name: Package distribution
+        run: |
+          bash build/package.sh dist
+
+      - name: Upload package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cssdm-package
+          path: dist/
+          retention-days: 14
+
+  release:
+    name: Create GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download package artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: cssdm-package
+          path: dist/
+
+      - name: Create release archive
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          zip -r "cssdm-package-${TAG}.zip" dist/
+          echo "RELEASE_ASSET=cssdm-package-${TAG}.zip" >> "$GITHUB_ENV"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.RELEASE_ASSET }}
+          generate_release_notes: true
