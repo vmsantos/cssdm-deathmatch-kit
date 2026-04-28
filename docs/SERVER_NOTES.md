@@ -3,7 +3,7 @@
 These settings were requested during the server setup:
 
 - Server name: `Amostradinhos`
-- Password: `facada1212`
+- Password: `<redacted>`
 - Admin SteamIDs:
   - `[U:1:387682440]`
   - `[U:1:31577720]`
