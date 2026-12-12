@@ -35,10 +35,29 @@ jobs:
 
       - name: Validate CSSDM extension architectures
         run: |
-          file package/addons/sourcemod/extensions/cssdm.ext.2.css.so \
-            | grep -Eq 'ELF 32-bit.*Intel 80386'
-          file package/addons/sourcemod/extensions/x64/cssdm.ext.2.css.so \
-            | grep -Eq 'ELF 64-bit.*x86-64'
+          python3 - <<'PY'
+          import struct
+          from pathlib import Path
+
+          def check_elf(path, expected_class, expected_machine):
+              header = Path(path).read_bytes()[:20]
+              if len(header) != 20 or header[:4] != b"\x7fELF":
+                  raise SystemExit(f"{path}: not an ELF binary")
+              byte_order = {1: "<", 2: ">"}.get(header[5])
+              if byte_order is None:
+                  raise SystemExit(f"{path}: invalid ELF byte order")
+              elf_class = header[4]
+              machine = struct.unpack_from(byte_order + "H", header, 18)[0]
+              if (elf_class, machine) != (expected_class, expected_machine):
+                  raise SystemExit(
+                      f"{path}: expected ELF class {expected_class}, machine "
+                      f"{expected_machine}; got class {elf_class}, machine {machine}"
+                  )
+              print(f"{path}: ELF class {elf_class}, machine {machine} OK")
+
+          check_elf("package/addons/sourcemod/extensions/cssdm.ext.2.css.so", 1, 3)
+          check_elf("package/addons/sourcemod/extensions/x64/cssdm.ext.2.css.so", 2, 62)
+          PY
 
       - name: Compile SourcePawn plugins
         run: |
@@ -61,8 +80,25 @@ jobs:
           test -f dist/cfg/cssdm/cssdm.equip.txt
           test -f dist/cfg/cssdm/spawns/cstrike/de_dust2.txt
           grep -Fx 'cssdm_ffa_enabled "1"' dist/cfg/cssdm/cssdm.cfg
-          file dist/addons/sourcemod/extensions/x64/cssdm.ext.2.css.so \
-            | grep -Eq 'ELF 64-bit.*x86-64'
+          python3 - <<'PY'
+          import struct
+          from pathlib import Path
+
+          header = Path(
+              "dist/addons/sourcemod/extensions/x64/cssdm.ext.2.css.so"
+          ).read_bytes()[:20]
+          if len(header) != 20 or header[:4] != b"\x7fELF":
+              raise SystemExit("Packaged x64 CSSDM extension is not ELF")
+          byte_order = {1: "<", 2: ">"}.get(header[5])
+          if byte_order is None:
+              raise SystemExit("Packaged x64 CSSDM extension has invalid byte order")
+          elf_class = header[4]
+          machine = struct.unpack_from(byte_order + "H", header, 18)[0]
+          if (elf_class, machine) != (2, 62):
+              raise SystemExit(
+                  f"Packaged x64 CSSDM extension has class {elf_class}, machine {machine}"
+              )
+          PY
 
       - name: Upload package artifact
         uses: actions/upload-artifact@v4
