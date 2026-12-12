@@ -9,33 +9,40 @@ on:
   pull_request:
     branches:
       - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
-    name: Compile and package CSSDM plugins
+    name: Compile and validate CSSDM package
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up SourceMod compiler
+      - name: Set up SourceMod 1.13 compiler
         run: |
-          # Pin to a specific SourceMod 1.11 snapshot known to work with this plugin set.
-          # Update SM_BUILD if a newer snapshot is needed (e.g. for a compiler bug fix).
-          SM_VERSION="1.11"
-          SM_BUILD="1.11.0-git7186"
-          SM_URL="https://sm.alliedmods.net/smdrop/${SM_VERSION}/sourcemod-${SM_BUILD}-linux.tar.gz"
           mkdir -p /tmp/sourcemod
-          curl -fsSL "$SM_URL" -o /tmp/sm.tar.gz
+          curl -fsSL \
+            "https://github.com/alliedmodders/sourcemod/releases/download/1.13.0.7503/sourcemod-1.13.0-git7503-linux.tar.gz" \
+            -o /tmp/sm.tar.gz
           tar -xzf /tmp/sm.tar.gz -C /tmp/sourcemod
-          echo "SPCOMP=/tmp/sourcemod/addons/sourcemod/scripting/spcomp" >> "$GITHUB_ENV"
+          echo "SPCOMP=/tmp/sourcemod/addons/sourcemod/scripting/spcomp64" >> "$GITHUB_ENV"
           echo "SM_INCLUDE=/tmp/sourcemod/addons/sourcemod/scripting/include" >> "$GITHUB_ENV"
 
-      - name: Compile plugins
+      - name: Validate CSSDM extension architectures
         run: |
+          file package/addons/sourcemod/extensions/cssdm.ext.2.css.so \
+            | grep -Eq 'ELF 32-bit.*Intel 80386'
+          file package/addons/sourcemod/extensions/x64/cssdm.ext.2.css.so \
+            | grep -Eq 'ELF 64-bit.*x86-64'
+
+      - name: Compile SourcePawn plugins
+        run: |
+          set -euo pipefail
           SCRIPTING_DIR="package/addons/sourcemod/scripting"
           PLUGINS_DIR="package/addons/sourcemod/plugins/cssdm"
           for sp in "$SCRIPTING_DIR"/dm_*.sp; do
@@ -47,6 +54,15 @@ jobs:
       - name: Package distribution
         run: |
           bash build/package.sh dist
+
+      - name: Validate FFA package contents
+        run: |
+          test -f dist/addons/sourcemod/plugins/cssdm/dm_auto_teams.smx
+          test -f dist/cfg/cssdm/cssdm.equip.txt
+          test -f dist/cfg/cssdm/spawns/cstrike/de_dust2.txt
+          grep -Fx 'cssdm_ffa_enabled "1"' dist/cfg/cssdm/cssdm.cfg
+          file dist/addons/sourcemod/extensions/x64/cssdm.ext.2.css.so \
+            | grep -Eq 'ELF 64-bit.*x86-64'
 
       - name: Upload package artifact
         uses: actions/upload-artifact@v4
@@ -76,8 +92,8 @@ jobs:
       - name: Create release archive
         run: |
           TAG="${GITHUB_REF_NAME}"
-          zip -r "cssdm-package-${TAG}.zip" dist/
-          echo "RELEASE_ASSET=cssdm-package-${TAG}.zip" >> "$GITHUB_ENV"
+          (cd dist && zip -qr "../cssdm-${TAG}.zip" .)
+          echo "RELEASE_ASSET=cssdm-${TAG}.zip" >> "$GITHUB_ENV"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
